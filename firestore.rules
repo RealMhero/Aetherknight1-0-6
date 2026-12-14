@@ -1,0 +1,73 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          request.auth.token.keys().hasAll(['email', 'email_verified']) &&
+          request.auth.token.email_verified == true &&
+          request.auth.token.email is string &&
+          request.auth.token.email.size() <= 320 &&
+          request.auth.token.email.lower() in [
+            'lifeslow34@gmail.com',
+            'aomhaha502022@gmail.com',
+            'ghostm.slowlife@gmail.com',
+            'ghostm.slowlife4@gmail.com',
+            'ghostm.slowlife5@gmail.com',
+            'sova2519@gmail.com',
+            'superit.ch1998@gmail.com'
+          ]
+        )
+      );
+    }
+
+    match /test/connection {
+      allow get: if true;
+    }
+
+    match /users/{userId} {
+      allow get, write: if isSignedIn() && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && isAdmin();
+
+      match /characters/{slotId} {
+        allow get, list, write: if isSignedIn() && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    match /characterNames/{nameKey} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isSignedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+    }
+
+    match /playerSaves/{userId} {
+      allow get, write: if isSignedIn() && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && isAdmin();
+    }
+
+    match /worldMaps/{mapId} {
+      allow get, list: if true;
+      allow write: if isSignedIn();
+    }
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && (isOwner(adminId) || isAdmin());
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if isSignedIn() && isAdmin();
+    }
+  }
+}
